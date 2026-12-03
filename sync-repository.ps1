@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $LocalSourceFile = "uwp-assets-redirect.wh.cpp"
 $LocalReadmeFile = "README.md"
+$LocalThemesDir = "themes"
 
 $UpstreamUrl = "https://github.com/ramensoftware/windhawk-mods"
 $UpstreamRepoDir = "windhawk-mods"
@@ -136,6 +137,21 @@ try {
         # Replace README placeholder
         #$mergedContent = $sourceContent.Replace("{README.md}", $readmeContent)
         $mergedContent = $sourceContent -replace '\{\s*README\.md(?:,.*)?\s*\}', $readmeContent
+
+        # Replace "refs/heads/main" with the latest commit hash of the "themes" folder at or before this commit
+        $themesCommitRaw = git log -1 --format="%H" $commit.Hash -- $LocalThemesDir
+
+        if($LASTEXITCODE -ne 0) {
+            throw "Failed to resolve latest '$LocalThemesDir' commit at $($commit.Hash)."
+        }
+
+        $themesCommitHash = if($null -ne $themesCommitRaw) { $themesCommitRaw.Trim() } else { "" }
+
+        if(-not [string]::IsNullOrWhiteSpace($themesCommitHash)) {
+            $mergedContent = $mergedContent.Replace("refs/heads/main", $themesCommitHash)
+        } elseif($mergedContent.Contains("refs/heads/main")) {
+            Write-Warning "No commit found for '$LocalThemesDir' at or before $($commit.Hash); leaving 'refs/heads/main' unchanged."
+        }
 
         $targetDir = Split-Path -Parent $targetFullPath
 
